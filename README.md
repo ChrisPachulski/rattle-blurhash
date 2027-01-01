@@ -20,14 +20,18 @@ bazel_dep(name = "rattle")
 local_path_override(module_name = "rattle", path = "/path/to/rattle/rattle")
 
 bazel_dep(name = "rattle_blurhash")
-local_path_override(module_name = "rattle_blurhash", path = "../rattle-blurhash")
+git_override(
+    module_name = "rattle_blurhash",
+    remote = "https://github.com/ChrisPachulski/rattle-blurhash.git",
+    branch = "main",  # or pin it: commit = "..."
+)
 ```
 
 and `"@rattle_blurhash//:rattle_blurhash"` in the `deps` of your crate. `rattle` is the `rattle/` folder of a checkout of
 [Rattle](https://github.com/anthropics/rattle) whose compiler is built; change its path in this repository's
 `MODULE.bazel` too if you build here.
 
-With cargo (Rust 2024 edition; tested with 1.96): `rattle_blurhash = { path = "../rattle-blurhash" }`.
+With cargo (Rust 2024 edition; tested with 1.96): `rattle_blurhash = { git = "https://github.com/ChrisPachulski/rattle-blurhash" }`.
 
 ```rust
 // 4 by 3 components, from RGBA pixels.
