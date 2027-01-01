@@ -1,0 +1,117 @@
+# Benchmark results
+
+Jan 1 2027, 1:37 AM PST. Linux x86-64 container, Intel Core i9-10910 (20 logical CPUs), rustc 1.96.1. Other
+jobs in the container waited (`slot-measure`), but the load average was still 14 at the start and 9 at the end.
+Each number is the median time of one call over 7 runs. `encode_4x3_32` is 4 by 3 components and a picture of 32 by 32 pixels.
+
+| Workload | rattle_blurhash | compiled by Rattle | blurhash 0.2.3 | fast-blurhash 1.0.1 | blurhash-core 0.1.0 |
+|---|---|---|---|---|---|
+| encode_4x3_32 | 7.8 µs | 4.8 µs | 22.1 µs | 119.7 µs | 3.3 µs |
+| decode_4x3_32 | 13.3 µs | 8.6 µs | 27.2 µs | 153.0 µs | 15.7 µs |
+| encode_4x3_256 | 261.9 µs | 157.8 µs | 1.30 ms | 8.12 ms | 4.9 µs |
+| decode_4x3_256 | 598.8 µs | 418.0 µs | 1.59 ms | 7.96 ms | 817.7 µs |
+| encode_9x9_32 | 37.6 µs | 22.1 µs | 154.1 µs | 669.2 µs | 8.2 µs |
+| decode_9x9_32 | 57.4 µs | 25.9 µs | 114.3 µs | 639.3 µs | 25.7 µs |
+| encode_4x3_1024 | 3.31 ms | 2.45 ms | 17.31 ms | 128.39 ms | 5.2 µs |
+| decode_4x3_1024 | 9.78 ms | 6.86 ms | 26.62 ms | 133.54 ms | 12.43 ms |
+
+- `cd bench/versus && cargo run --release` gives all columns but the second. `bazel build //bench:bench_blurhash`, and then its
+  binary 7 times, gives that one. It has the checksum of every result, which are the ones that `cd bench && cargo run --release` prints.
+- **Losses**: blurhash-core encodes faster in every case. It makes the picture smaller first, so its hash is not the one that
+  `blurhash` gives; this crate's is. It also decodes 9x9 hashes to 32 by 32 pixels in less than half the time.
+- Rattle's own build is faster than cargo's in every case. Against it, blurhash-core's decoding of 9x9 hashes is about even.
+
+## All runs, in nanoseconds
+
+```text
+encode_4x3_32 rattle_blurhash 7799 [7864, 7798, 7825, 7799, 7776, 7762, 7829]
+encode_4x3_32 blurhash 22118 [22118, 22801, 22293, 21768, 21992, 24757, 21375]
+encode_4x3_32 fast-blurhash 119732 [119546, 119666, 121097, 124071, 118990, 121647, 119732]
+encode_4x3_32 blurhash-core 3280 [3274, 3269, 3570, 3268, 3290, 3336, 3280]
+decode_4x3_32 rattle_blurhash 13269 [13277, 13121, 13922, 14409, 13252, 13116, 13269]
+decode_4x3_32 blurhash 27160 [29980, 28283, 27160, 27907, 26983, 26522, 26625]
+decode_4x3_32 fast-blurhash 153019 [131837, 141522, 136473, 153019, 158687, 153843, 154551]
+decode_4x3_32 blurhash-core 15662 [18856, 16341, 15505, 17985, 15484, 15662, 15042]
+encode_4x3_256 rattle_blurhash 261943 [258543, 319539, 254818, 319384, 261943, 265366, 247206]
+encode_4x3_256 blurhash 1304351 [1268047, 1437624, 1304351, 1309248, 1337838, 1269855, 1304344]
+encode_4x3_256 fast-blurhash 8124078 [8801104, 8124078, 8154541, 8297036, 6968789, 7132283, 6942649]
+encode_4x3_256 blurhash-core 4871 [4871, 5054, 5048, 4609, 4963, 4608, 4782]
+decode_4x3_256 rattle_blurhash 598820 [594022, 602031, 599800, 594613, 598820, 606590, 596547]
+decode_4x3_256 blurhash 1588506 [1573170, 1588001, 1595166, 1564990, 1589729, 1613444, 1588506]
+decode_4x3_256 fast-blurhash 7957555 [7873098, 8320920, 8698223, 8095783, 7949443, 7809966, 7957555]
+decode_4x3_256 blurhash-core 817718 [842901, 801890, 816049, 818275, 817718, 815190, 820082]
+encode_9x9_32 rattle_blurhash 37559 [38516, 37549, 37584, 37241, 37579, 37559, 37462]
+encode_9x9_32 blurhash 154123 [155982, 155201, 154123, 150913, 149513, 150211, 165795]
+encode_9x9_32 fast-blurhash 669230 [653561, 648392, 674289, 639685, 671179, 674484, 669230]
+encode_9x9_32 blurhash-core 8244 [8244, 8389, 9197, 8375, 8005, 7786, 7725]
+decode_9x9_32 rattle_blurhash 57439 [57439, 54871, 52361, 52075, 60901, 60949, 65228]
+decode_9x9_32 blurhash 114350 [113769, 131850, 114109, 116794, 114350, 115446, 113366]
+decode_9x9_32 fast-blurhash 639279 [728415, 652718, 631545, 629575, 643718, 638089, 639279]
+decode_9x9_32 blurhash-core 25654 [25546, 26342, 26744, 25654, 25093, 26080, 25352]
+encode_4x3_1024 rattle_blurhash 3313445 [3313445, 3391487, 3351138, 3311515, 3327595, 3303488, 3311030]
+encode_4x3_1024 blurhash 17314053 [17696800, 17238978, 17248979, 17456063, 16998435, 17314053, 17451078]
+encode_4x3_1024 fast-blurhash 128385650 [131267564, 128183838, 125140706, 128385650, 124119788, 130225554, 134547432]
+encode_4x3_1024 blurhash-core 5197 [5238, 5202, 5197, 5195, 5196, 5191, 5406]
+decode_4x3_1024 rattle_blurhash 9782610 [10216520, 9931195, 9782610, 9575322, 9621108, 9967229, 9626124]
+decode_4x3_1024 blurhash 26617263 [26017574, 26333598, 27309743, 26725359, 26631037, 26094181, 26617263]
+decode_4x3_1024 fast-blurhash 133536528 [138039338, 150435370, 140927832, 133536528, 128637044, 127665610, 132564343]
+decode_4x3_1024 blurhash-core 12433571 [12752246, 12628351, 12433571, 12476896, 12283403, 12235675, 12134775]
+
+compiled by Rattle: workload, calls, nanoseconds for all of them, checksum of the results
+encode_4x3_32 2000 9739026 d8b3ef53b36e34e4
+decode_4x3_32 2000 16405485 1ffdb0765c7d40cf
+encode_4x3_256 100 14868820 5100180d3bf0cd50
+decode_4x3_256 100 41345487 41b4e18c7bab7ac8
+encode_9x9_32 500 11034421 95cefd75a5e048b8
+decode_9x9_32 500 12941393 88a7c8f01e3758f3
+encode_4x3_1024 6 13945948 f7b6cbd7ab696fba
+decode_4x3_1024 6 41186840 ba528d93f0537c9c
+encode_4x3_32 2000 8718731 d8b3ef53b36e34e4
+decode_4x3_32 2000 17782545 1ffdb0765c7d40cf
+encode_4x3_256 100 15365500 5100180d3bf0cd50
+decode_4x3_256 100 41799227 41b4e18c7bab7ac8
+encode_9x9_32 500 10744602 95cefd75a5e048b8
+decode_9x9_32 500 12320455 88a7c8f01e3758f3
+encode_4x3_1024 6 14547233 f7b6cbd7ab696fba
+decode_4x3_1024 6 37855219 ba528d93f0537c9c
+encode_4x3_32 2000 9504761 d8b3ef53b36e34e4
+decode_4x3_32 2000 16982328 1ffdb0765c7d40cf
+encode_4x3_256 100 16866815 5100180d3bf0cd50
+decode_4x3_256 100 48824714 41b4e18c7bab7ac8
+encode_9x9_32 500 12492074 95cefd75a5e048b8
+decode_9x9_32 500 13965721 88a7c8f01e3758f3
+encode_4x3_1024 6 14062179 f7b6cbd7ab696fba
+decode_4x3_1024 6 39381253 ba528d93f0537c9c
+encode_4x3_32 2000 9187620 d8b3ef53b36e34e4
+decode_4x3_32 2000 16935103 1ffdb0765c7d40cf
+encode_4x3_256 100 15436434 5100180d3bf0cd50
+decode_4x3_256 100 41385683 41b4e18c7bab7ac8
+encode_9x9_32 500 10982778 95cefd75a5e048b8
+decode_9x9_32 500 12858815 88a7c8f01e3758f3
+encode_4x3_1024 6 19835840 f7b6cbd7ab696fba
+decode_4x3_1024 6 42760138 ba528d93f0537c9c
+encode_4x3_32 2000 10538781 d8b3ef53b36e34e4
+decode_4x3_32 2000 18272996 1ffdb0765c7d40cf
+encode_4x3_256 100 20402911 5100180d3bf0cd50
+decode_4x3_256 100 42761694 41b4e18c7bab7ac8
+encode_9x9_32 500 12208832 95cefd75a5e048b8
+decode_9x9_32 500 13565043 88a7c8f01e3758f3
+encode_4x3_1024 6 17742547 f7b6cbd7ab696fba
+decode_4x3_1024 6 46292370 ba528d93f0537c9c
+encode_4x3_32 2000 13695947 d8b3ef53b36e34e4
+decode_4x3_32 2000 17105711 1ffdb0765c7d40cf
+encode_4x3_256 100 15776489 5100180d3bf0cd50
+decode_4x3_256 100 45860574 41b4e18c7bab7ac8
+encode_9x9_32 500 10806696 95cefd75a5e048b8
+decode_9x9_32 500 12670191 88a7c8f01e3758f3
+encode_4x3_1024 6 14701449 f7b6cbd7ab696fba
+decode_4x3_1024 6 40060682 ba528d93f0537c9c
+encode_4x3_32 2000 9218118 d8b3ef53b36e34e4
+decode_4x3_32 2000 17130992 1ffdb0765c7d40cf
+encode_4x3_256 100 15786490 5100180d3bf0cd50
+decode_4x3_256 100 41790466 41b4e18c7bab7ac8
+encode_9x9_32 500 11173429 95cefd75a5e048b8
+decode_9x9_32 500 13031669 88a7c8f01e3758f3
+encode_4x3_1024 6 21957005 f7b6cbd7ab696fba
+decode_4x3_1024 6 41840020 ba528d93f0537c9c
+```

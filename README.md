@@ -9,7 +9,9 @@ of the crate [blurhash](https://github.com/whisperfish/blurhash-rs) 0.2.3 under 
 
 - **Three functions.** `encode` makes the hash, `decode` makes the pixels, and `decode_into` fills a buffer that you have.
 - **The names you know.** They are those of the crate blurhash.
-- **Checked against the original.** `oracle/` holds it against blurhash 0.2.3.
+- **The same hashes, faster.** 2.8 to 5.2 times as fast as blurhash 0.2.3 at encoding and 2.0 to 2.7 times at decoding, with every
+  result the same: see [bench/RESULTS.md](bench/RESULTS.md), which also names where a rival is faster.
+- **Proved.** No input makes `decode` panic or run forever, and a hash has the length that the format gives it.
 
 ## Usage
 
@@ -52,27 +54,40 @@ flowchart TD
 
 ## What was tested
 
-- 7 unit tests, which pass under rustc (`cargo test`) and under Rattle (`bazel test //tests:rattle_blurhash_test`).
+- 5 unit tests, which pass under rustc (`cargo test`) and under Rattle (`bazel test //tests:rattle_blurhash_test`).
 - 3 tests in `oracle/` against blurhash 0.2.3, all passing: `cd oracle && cargo test --release -- --include-ignored`.
   Two compare 20,000 pictures and 100,000 arbitrary hashes. The third puts every 32-bit float through the
   function that replaces `powf` for sRGB, every one that is not negative through the one for square roots, the 19
   values that get squared through the one for squares, and every one from 0 up to 120 through the cosine.
-- `bench/` prints the same 3 checksums when rustc and when Rattle compiled it. No speed is claimed here.
+- `bench/` prints the same 8 checksums when rustc and when Rattle compiled it.
 
 ## Proof status
 
-The Rattle build of this crate and of its tests is proved (`bazel build //:rattle_blurhash` checks it), with Rattle at commit
-`3237c149`. For `.rs` files such a proof means memory safety, no undefined behaviour, and nothing more. There are no
-contracts here, so nothing is proved about what the functions return, and the code can still panic, run forever or
-give wrong answers. Builds by cargo are not covered.
+`bazel build //:rattle_blurhash` proves this crate, with no axiom and nothing marked `unproved`. All functions of the
+format and the sums are `#[total]`: they never panic and always end. Their contracts are in `src/*.rt`, the words they use in
+`specs/`. The main ones:
+
+- `base83::encode_into` adds the number's last digits, as many as asked for, and `decoded (encoded length value)` is
+  `Ok (value % 83 ^ length)`.
+- `base83::decode` gives a number only for digits, and then `encoded (length text) value` is that text again. So each undoes the other.
+- `encode` gives a text that is a hash with these components, and `length text ≡ 4 + 2 * (across * down)`. It gives an error only for
+  components outside 1 to 9 or for a buffer that is too short.
+- `decode` and `decode_into` succeed only for a well-formed hash, and then there are `4 * (width * height)` bytes. They refuse only a text
+  that is no hash, a buffer of the wrong length, or a picture of `2 ^ 63` bytes or more.
+
+Not proved: the unit tests; that the colours are right, which the oracle tests instead; the text of the errors; and builds by cargo, which compile
+`cargo/`, the same code without its contracts. `perl twins.pl` writes that folder from `src/`, except `cargo/lanes.rs`, which is
+written by hand.
 
 ## Limits
 
 - Hashes equal those of the original on Linux with glibc, whose cosine is built in here. On other systems the original
   itself can differ in the last digit.
 - blurhash's optional features, such as the one for the image crate, are left out.
-- As in the original, a pixel buffer of the wrong length panics: in `decode_into` any wrong length if the
-  hash is good, in `encode` one that is too short for the colours it reads. `encode` does not notice one that is too long.
+- Where the original panics, this gives an error: `Error::BufferLength` for a pixel buffer of the wrong length in `decode_into` or one
+  that is too short in `encode`, and `Error::ImageTooLarge`. A `match` over all errors needs these two. `encode` does not notice a
+  buffer that is too long.
+- A picture that does not fit in memory ends the program, as in any Rust code.
 - x86-64 Linux is the only platform that was tested.
 
 ## Credits

@@ -1,0 +1,46 @@
+//! Eight floats at a time. cargo's version of this file, `cargo/lanes.rs`, is written by hand.
+
+use std::simd::num::SimdFloat;
+use std::simd::{Select, Simd};
+
+#[derive(Clone, Copy)]
+pub struct Lanes(Simd<f32, 8>);
+
+#[total]
+pub fn all(value: f32) -> Lanes {
+    Lanes(Simd::splat(value))
+}
+
+#[total]
+pub fn lanes(values: [f32; 8]) -> Lanes {
+    Lanes(Simd::from_array(values))
+}
+
+impl Lanes {
+    #[total]
+    #[inline(always)]
+    pub fn times(self, other: Lanes) -> Lanes {
+        Lanes(self.0 * other.0)
+    }
+
+    #[total]
+    #[inline(always)]
+    pub fn plus(self, other: Lanes) -> Lanes {
+        Lanes(self.0 + other.0)
+    }
+
+    #[total]
+    #[inline(always)]
+    pub fn values(self) -> [f32; 8] {
+        self.0.to_array()
+    }
+
+    /// The lights that become the same sRGB as these, and are from 2^-13, which is still 1, up to 1.0. What is
+    /// not a number becomes the 128th above those.
+    #[total]
+    #[inline(always)]
+    pub fn clamped(self) -> [f32; 8] {
+        let inside = self.0.simd_max(Simd::splat(0.000_122_070_312_5)).simd_min(Simd::splat(1.0));
+        self.0.is_nan().select(Simd::splat(1.007_812_5), inside).to_array()
+    }
+}

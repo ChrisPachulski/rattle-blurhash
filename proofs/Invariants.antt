@@ -1,0 +1,119 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.rattle_blurhash.crate.given use
+    base83-decode-given, base83-encode_into-given, hash-read-given, hash-write-given, image-by_place-given,
+    image-decoding_cosines-given, image-draw-given, image-encode-given, image-encoding_cosines-given,
+    image-factors-given, image-sums-given, image-block-given, image-interleaved-given
+from Rattle.rattle_blurhash.specs.Base83 use decoded, decoded_from, encoded
+from Rattle.rattle_blurhash.specs.Hash use Below, Longer, components, pairs, written
+from native.List use take
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Result, Some, [], bit_and, bit_or, bit_xor, cond, drop, eqb, false,
+    inl, inr, leb, length, ltb, max, min, not, pos, refl, take, true, ℕ, ℤ, ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌*ℤ◌, ◌++◌,
+    ◌+◌, ◌+ℤ◌, ◌-◌, ◌-ℤ◌, ◌/◌, ◌<◌, ◌<ℤ◌, ◌>◌, ◌^◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌≤ℤ◌, ◌≥◌, ◌⊎◌
+
+abbrev pub base83-encode_into {𝓁} : base83-encode_into-given {𝓁, _}
+base83-encode_into = record {
+  loop-length = λ now.
+      (now.length ≤ 5)
+      × (now.text.old ++ encoded now.length now.value ≡ now.args.text.old ++ encoded now.args.length now.value);
+  loop-length-measure = λ now. now.length;
+}
+
+abbrev pub base83-decode {𝓁} : base83-decode-given {𝓁, _}
+base83-decode = record {
+  loop-byte = λ now.
+      (decoded_from now.value now.byte-iterator ≡ decoded now.args.text.now)
+      × ((now.value + 1) * 83 ^ length now.byte-iterator ≤ 83 ^ 4);
+}
+
+abbrev pub hash-write {𝓁} : hash-write-given {𝓁, _}
+hash-write = record {
+  loop-value = λ now.
+      now.text ++ pairs now.value-iterator ≡ written now.size now.maximum now.dc now.ac.now;
+}
+
+abbrev pub hash-read {𝓁} : hash-read-given {𝓁, _}
+hash-read = record {
+  loop-byte = λ now. Below 128 now.bytes.now → Below 128 now.byte-iterator;
+  loop-at = λ now.
+      (now.size < 83) × (now.maximum < 83) × (now.dc < 83 ^ 4) × Below (83 ^ 2) now.ac
+      × (now.at ≡ 6 + 2 * length now.ac)
+      × (length now.bytes.now ≡ 4 + 2 * components now.size)
+      × (take now.at now.bytes.now ≡ written now.size now.maximum now.dc now.ac);
+  loop-at-measure = λ now. length now.bytes - now.at;
+}
+
+abbrev pub image-encode {𝓁} : image-encode-given {𝓁, _}
+image-encode = record {
+  loop-i = λ now. (length now.ac + 1 ≡ now.i) × (now.i ≤ now.count) × Below (83 ^ 2) now.ac;
+  loop-i-measure = λ now. now.count - now.i;
+}
+
+abbrev pub image-factors {𝓁} : image-factors-given {𝓁, _}
+image-factors = record {
+  loop-first = λ now. (length now.out ≡ now.first) × (now.first ≤ 88);
+  loop-first-measure = λ now. 88 - now.first;
+  loop-lane = λ now. (length now.out ≡ now.first + now.lane) × (now.lane ≤ 8);
+  loop-lane-measure = λ now. 8 - now.lane;
+}
+
+abbrev pub image-encoding_cosines {𝓁} : image-encoding_cosines-given {𝓁, _}
+image-encoding_cosines = record {
+  loop-component = λ now. (now.component ≤ now.components) × (length now.out ≡ now.component * now.side);
+  loop-place = λ now. (now.place ≤ now.side) × (length now.out ≡ now.component * now.side + now.place);
+}
+
+abbrev pub image-by_place {𝓁} : image-by_place-given {𝓁, _}
+image-by_place = record {
+  loop-lane = λ now. (length now.starts ≡ 8) × Below ((now.components - 1) * now.side + 1) now.starts;
+  loop-place = λ now. (now.place ≤ now.side) × (length now.out ≡ now.place);
+  loop-lane-2 = λ now. length now.values ≡ 8;
+}
+
+abbrev pub image-sums {𝓁} : image-sums-given {𝓁, _}
+image-sums = record {
+  loop-row = λ now.
+      now.at + 4 * (length now.across.now * length now.row-iterator)
+      ≡ 4 * (length now.across.now * length now.down.now);
+  loop-column = λ now.
+      now.at + 4 * length now.column-iterator + 4 * (length now.across.now * length now.row-iterator)
+      ≡ 4 * (length now.across.now * length now.down.now);
+}
+
+abbrev pub image-block {𝓁} : image-block-given {𝓁, _}
+image-block = record {
+  loop-row = λ now.
+      now.at + length now.row-iterator * length now.across.now ≡ length now.down.now * length now.across.now;
+  loop-column = λ now.
+      Longer now.place now.column-iterator
+      × (now.at + length now.column-iterator + length now.row-iterator * length now.across.now
+          ≡ length now.down.now * length now.across.now);
+}
+
+abbrev pub image-decoding_cosines {𝓁} : image-decoding_cosines-given {𝓁, _}
+image-decoding_cosines = record {
+  loop-cell = λ now. (now.cell ≤ now.cell-end) × (length now.out ≡ now.cell);
+  loop-lane = λ now. length now.values ≡ 8;
+}
+
+abbrev pub image-interleaved {𝓁} : image-interleaved-given {𝓁, _}
+image-interleaved = record {
+  loop-lane = λ now. length now.bytes ≡ 32;
+}
+
+abbrev pub image-draw {𝓁} : image-draw-given {𝓁, _}
+image-draw = record {
+  loop-value = λ now. length now.colors + length now.value-iterator ≡ length now.hash.now.ac + 1;
+  loop-column = λ now.
+      (now.column ≤ now.columns) × (length now.across ≡ now.column)
+      × ((place : ℕ) → place < (now.width + 7) / 8 → Longer place now.across);
+  loop-y = λ now.
+      (now.y ≤ now.height) × (now.start ≡ 4 * (now.width * now.y))
+      × (length now.pixels.old ≡ length now.args.pixels.old);
+  loop-row = λ now. (now.row ≤ now.rows) × (length now.down ≡ now.row);
+  loop-x = λ now. (now.x < now.width + 8) × (length now.pixels.old ≡ length now.args.pixels.old);
+  loop-x-measure = λ now. now.width + 8 - now.x;
+}

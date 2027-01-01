@@ -1,0 +1,20 @@
+//! Blurhash placeholders with no dependencies: blurhash 0.2.3 under the same names.
+//!
+//! Programs switch with `use rattle_blurhash as blurhash;`. The code is ported from that crate
+//! (see NOTICE) and checked against it by `oracle/`.
+
+#![targets("x86_64-linux")]
+
+mod base83;
+mod error;
+mod hash;
+mod image;
+mod lanes;
+mod tables;
+#[cfg(test)]
+mod tests;
+#[doc(hidden)]
+pub mod util;
+
+pub use error::Error;
+pub use image::{decode, decode_into, encode};

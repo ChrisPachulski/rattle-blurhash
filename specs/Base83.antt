@@ -1,0 +1,37 @@
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Result, Some, [], bit_and, bit_or, bit_xor, cond, drop, eqb, false,
+    inl, inr, leb, length, ltb, max, min, not, pos, refl, take, true, ℕ, ℤ, ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌*ℤ◌, ◌++◌,
+    ◌+◌, ◌+ℤ◌, ◌-◌, ◌-ℤ◌, ◌/◌, ◌<◌, ◌<ℤ◌, ◌>◌, ◌^◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌≤ℤ◌, ◌≥◌, ◌⊎◌
+from Rattle.rattle_blurhash.types use base83-DIGITS, base83-VALUES
+from native.List use get_or
+
+-- The byte of a digit's value, and the value of a byte.
+
+abbrev pub digit : ℕ → ℕ
+digit value = get_or base83-DIGITS value 0
+
+-- the table in the code, for the proof that it agrees with `value_of`
+abbrev pub byte_values : List ℕ
+byte_values = base83-VALUES
+
+abbrev pub position : ℕ → ℕ → List ℕ → Option ℕ
+position _ _ [] = None
+position byte at (x ∷ rest) = cond (eqb x byte) (Some at) (position byte (suc at) rest)
+
+abbrev pub value_of : ℕ → Option ℕ
+value_of byte = position byte 0 base83-DIGITS
+
+-- The last n digits of a number, the highest first.
+abbrev pub encoded : ℕ → ℕ → List ℕ
+encoded zero value = []
+encoded (suc n) value = digit (value / 83 ^ n % 83) ∷ encoded n value
+
+-- The number whose digits are first those of `value` and then these bytes, or the first byte that is no digit.
+abbrev pub decoded_from : ℕ → List ℕ → Result ℕ ℕ
+decoded_from value [] = Ok value
+decoded_from value (byte ∷ rest) =
+    elim (value_of byte) [ None ↦ Err byte | Some d ↦ decoded_from (value * 83 + d) rest ]
+
+abbrev pub decoded : List ℕ → Result ℕ ℕ
+decoded = decoded_from 0

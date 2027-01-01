@@ -1,0 +1,212 @@
+-- Facts about the texts of `specs/Hash.antt`, and about the lists that the loops build.
+
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Result, Some, [], bit_and, bit_or, bit_xor, cond, drop, eqb, false,
+    inl, inr, leb, length, ltb, max, min, not, pos, refl, take, true, ℕ, ℤ, ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌*ℤ◌, ◌++◌,
+    ◌+◌, ◌+ℤ◌, ◌-◌, ◌-ℤ◌, ◌/◌, ◌<◌, ◌<ℤ◌, ◌>◌, ◌^◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌≤ℤ◌, ◌≥◌, ◌⊎◌
+from Rattle.rattle_blurhash.crate.proofs.Base83 use decoded_encoded, encoded_decoded, length_encoded
+from Rattle.rattle_blurhash.specs.Base83 use decoded, decoded_from, digit, encoded, value_of
+from Rattle.rattle_blurhash.specs.Hash use Below, Encodes, IsHash, Longer, components, pairs, written
+from native.List use
+    drop-append, drop-drop, drop-take, drop_left, get_elem?, get_elem?-eq-get_or, get_or, length-append, length-take, replicate, set, take, take-add,
+    take-length, take_of_length-le
+from native.Nat use add-mul, mul-le-mul_right, mul_comm, one-le-pow
+from std.List use append-nil, append_assoc
+from std.Path use ap, subst, sym, ◌∙◌
+
+-- ---- lists
+
+pub below_same : (bound n v : ℕ) → v < bound → Below bound (replicate n v)
+unfolding replicate
+below_same bound zero v small = tt
+below_same bound (suc n) v small = (small, below_same bound n v small)
+
+pub below_snoc : (bound : ℕ) (xs : List ℕ) (v : ℕ) → Below bound xs → v < bound → Below bound (xs ++ [ v ])
+below_snoc bound [] v _ small = (small, tt)
+below_snoc bound (x ∷ xs) v all small = (all.0, below_snoc bound xs v all.1 small)
+
+pub below_set : (bound : ℕ) (xs : List ℕ) (i v : ℕ) → Below bound xs → v < bound → Below bound (set xs i v)
+below_set bound [] i v _ small = tt
+below_set bound (x ∷ xs) zero v all small = (small, all.1)
+below_set bound (x ∷ xs) (suc i) v all small = (all.0, below_set bound xs i v all.1 small)
+
+pub below_at : (bound : ℕ) (xs : List ℕ) (i v : ℕ) → Below bound xs → get_elem? xs i ≡ Some v → v < bound
+below_at bound [] i v all found = grind_qf
+below_at bound (x ∷ xs) zero v all found = subst (λ k. k < bound) grind_qf all.0
+below_at bound (x ∷ xs) (suc i) v all found = below_at bound xs i v all.1 grind_qf
+
+below_append : (bound : ℕ) (xs ys : List ℕ) → Below bound xs → Below bound ys → Below bound (xs ++ ys)
+below_append bound [] ys _ all = all
+below_append bound (x ∷ xs) ys all more = (all.0, below_append bound xs ys all.1 more)
+
+pub longer_snoc : {A : Type 0} (place : ℕ) (xs : List (List A)) (x : List A) → Longer place xs → place < length x
+    → Longer place (xs ++ [ x ])
+longer_snoc place [] x _ long = (long, tt)
+longer_snoc place (y ∷ xs) x all long = (all.0, longer_snoc place xs x all.1 long)
+
+drop_over : (front rest : List ℕ) (j : ℕ) → drop (length front + j) (front ++ rest) ≡ drop j rest
+drop_over front rest j = sym (drop-drop j (length front) (front ++ rest)) ∙ ap (drop j) (drop_left front rest)
+
+between_is : (l : List ℕ) (m : ℕ) → drop m (take (m + 2) l) ≡ take 2 (drop m l)
+between_is l m =
+    let two : m + 2 - m ≡ 2 = omega in
+    drop-take m (m + 2) l ∙ ap (λ k. take k (drop m l)) two
+
+-- ---- numbers
+
+pub decoded_small : (bytes : List ℕ) (n : ℕ) → decoded bytes ≡ Ok n → n < 83 ^ length bytes
+decoded_small bytes n is =
+    let none_left : n / 83 ^ length bytes ≡ 0 = (encoded_decoded bytes 0 n is).0 in
+    let some : 0 < 83 ^ length bytes = one-le-pow (length bytes) 83 omega in
+    grind (none_left, some)
+
+-- A part with these digits isn't refused.
+pub refutes : (n v : ℕ) (part : List ℕ) (b : ℕ) → part ≡ encoded n v → decoded part ≡ Err b → ⊥
+refutes n v part b is bad =
+    let good : decoded part ≡ Ok (0 * 83 ^ n + v % 83 ^ n) = ap decoded is ∙ decoded_encoded n v 0 in
+    grind_qf only (good, bad)
+
+one_digit : (a b : ℕ) → a < 83 → b < 83 → encoded 1 a ≡ encoded 1 b → a ≡ b
+one_digit a b a_small b_small is =
+    let left : decoded (encoded 1 a) ≡ Ok (0 * 83 ^ 1 + a % 83 ^ 1) = decoded_encoded 1 a 0 in
+    let right : decoded (encoded 1 b) ≡ Ok (0 * 83 ^ 1 + b % 83 ^ 1) = decoded_encoded 1 b 0 in
+    let same : Ok (0 * 83 ^ 1 + a % 83 ^ 1) ≡ Ok (0 * 83 ^ 1 + b % 83 ^ 1) = sym left ∙ ap decoded is ∙ right in
+    let values : 0 * 83 ^ 1 + a % 83 ^ 1 ≡ 0 * 83 ^ 1 + b % 83 ^ 1 = grind_qf only (same) in
+    omega
+
+-- ---- texts
+
+pub length_pairs : (ac : List ℕ) → length (pairs ac) ≡ 2 * length ac
+length_pairs [] = refl
+length_pairs (v ∷ ac) = let rest : length (pairs ac) ≡ 2 * length ac = length_pairs ac in omega
+
+pub length_written : (size maximum dc : ℕ) (ac : List ℕ) → length (written size maximum dc ac) ≡ 6 + 2 * length ac
+length_written size maximum dc ac = let rest : length (pairs ac) ≡ 2 * length ac = length_pairs ac in omega
+
+pub length_hash : (text : List ℕ) (size maximum dc : ℕ) (ac : List ℕ) → IsHash text size maximum dc ac
+    → length text ≡ 4 + 2 * components size
+length_hash text size maximum dc ac (_, _, _, _, count, is) =
+    let all : length text ≡ 6 + 2 * length ac = ap length is ∙ length_written size maximum dc ac in
+    omega
+
+pairs_snoc : (ac : List ℕ) (v : ℕ) → pairs (ac ++ [ v ]) ≡ pairs ac ++ encoded 2 v
+pairs_snoc [] v = refl
+pairs_snoc (x ∷ ac) v = ap (λ rest. encoded 2 x ++ rest) (pairs_snoc ac v)
+
+pub written_snoc : (size maximum dc : ℕ) (ac : List ℕ) (v : ℕ)
+    → written size maximum dc (ac ++ [ v ]) ≡ written size maximum dc ac ++ encoded 2 v
+written_snoc size maximum dc ac v =
+    ap (λ rest. encoded 1 size ++ encoded 1 maximum ++ encoded 4 dc ++ rest) (pairs_snoc ac v)
+
+head_parts : (l : List ℕ) → take 6 l ≡ take 1 l ++ drop 1 (take 2 l) ++ drop 2 (take 6 l)
+head_parts [] = refl
+head_parts (a ∷ []) = refl
+head_parts (a ∷ b ∷ l) = refl
+
+pub head_is : (text : List ℕ) (size maximum dc : ℕ) → encoded 1 size ≡ take 1 text
+    → encoded 1 maximum ≡ drop 1 (take 2 text) → encoded 4 dc ≡ drop 2 (take 6 text)
+    → take 6 text ≡ written size maximum dc []
+head_is text size maximum dc first second third =
+    head_parts text
+    ∙ ap (λ x. x ++ drop 1 (take 2 text) ++ drop 2 (take 6 text)) (sym first)
+    ∙ ap (λ x. encoded 1 size ++ x ++ drop 2 (take 6 text)) (sym second)
+    ∙ ap (λ x. encoded 1 size ++ encoded 1 maximum ++ x) (sym third)
+
+pub longer_text : (text : List ℕ) (at size maximum dc v : ℕ) (ac : List ℕ)
+    → take at text ≡ written size maximum dc ac → encoded 2 v ≡ drop at (take (at + 2) text)
+    → take (at + 2) text ≡ written size maximum dc (ac ++ [ v ])
+longer_text text at size maximum dc v ac so_far next =
+    take-add at 2 text
+    ∙ ap (λ x. x ++ take 2 (drop at text)) so_far
+    ∙ ap (λ x. written size maximum dc ac ++ x) (sym (between_is text at) ∙ sym next)
+    ∙ sym (written_snoc size maximum dc ac v)
+
+-- ---- why a text is refused
+
+encoded_digits : (n v : ℕ) → ((d : ℕ) → d < 83 → digit d < 128) → Below 128 (encoded n v)
+encoded_digits zero v small = tt
+encoded_digits (suc n) v small = (small (v / 83 ^ n % 83) omega, encoded_digits n v small)
+
+pairs_digits : (ac : List ℕ) → ((d : ℕ) → d < 83 → digit d < 128) → Below 128 (pairs ac)
+pairs_digits [] small = tt
+pairs_digits (v ∷ ac) small =
+    below_append 128 (encoded 2 v) (pairs ac) (encoded_digits 2 v small) (pairs_digits ac small)
+
+pub is_ascii : (text : List ℕ) (size maximum dc : ℕ) (ac : List ℕ) → ((d : ℕ) → d < 83 → digit d < 128)
+    → IsHash text size maximum dc ac → Below 128 text
+is_ascii text size maximum dc ac small (_, _, _, _, _, is) =
+    subst (Below 128) (sym is)
+      (below_append 128 (encoded 1 size ++ encoded 1 maximum ++ encoded 4 dc) (pairs ac)
+        (below_append 128 (encoded 1 size ++ encoded 1 maximum) (encoded 4 dc)
+          (below_append 128 (encoded 1 size) (encoded 1 maximum) (encoded_digits 1 size small)
+            (encoded_digits 1 maximum small))
+          (encoded_digits 4 dc small))
+        (pairs_digits ac small))
+
+pub same_size : (text : List ℕ) (found size maximum dc : ℕ) (ac : List ℕ) → found < 83
+    → encoded 1 found ≡ take 1 text → IsHash text size maximum dc ac → found ≡ size
+same_size text found size maximum dc ac small is hash =
+    one_digit found size small hash.0 (is ∙ ap (take 1) hash.5)
+
+pub dc_part : (text : List ℕ) (size maximum dc : ℕ) (ac : List ℕ) → IsHash text size maximum dc ac
+    → drop 2 (take 6 text) ≡ encoded 4 dc
+dc_part text size maximum dc ac hash = ap (λ x. drop 2 (take 6 x)) hash.5
+
+pairs_drop : (ac : List ℕ) (k : ℕ) → drop (2 * k) (pairs ac) ≡ pairs (drop k ac)
+pairs_drop ac zero = refl
+pairs_drop [] (suc k) = grind
+pairs_drop (v ∷ ac) (suc k) =
+    let next : 2 * suc k ≡ length (encoded 2 v) + 2 * k = omega in
+    ap (λ j. drop j (encoded 2 v ++ pairs ac)) next ∙ drop_over (encoded 2 v) (pairs ac) (2 * k) ∙ pairs_drop ac k
+
+first_pair : (ac : List ℕ) (k : ℕ) → k < length ac → (v : ℕ) × (take 2 (pairs (drop k ac)) ≡ encoded 2 v)
+first_pair [] k small = absurd omega
+first_pair (v ∷ ac) zero small = (v, refl)
+first_pair (v ∷ ac) (suc k) small = first_pair ac k omega
+
+pub ac_part : (text : List ℕ) (size maximum dc : ℕ) (ac : List ℕ) (k at : ℕ) → IsHash text size maximum dc ac
+    → at ≡ 6 + 2 * k → k < length ac → (v : ℕ) × (drop at (take (at + 2) text) ≡ encoded 2 v)
+ac_part text size maximum dc ac k at hash at_is small =
+    let front : List ℕ = encoded 1 size ++ encoded 1 maximum ++ encoded 4 dc in
+    let found : (v : ℕ) × (take 2 (pairs (drop k ac)) ≡ encoded 2 v) = first_pair ac k small in
+    (found.0,
+      between_is text at
+      ∙ ap (λ x. take 2 (drop at x)) hash.5
+      ∙ ap (λ j. take 2 (drop j (front ++ pairs ac))) at_is
+      ∙ ap (take 2) (drop_over front (pairs ac) (2 * k) ∙ pairs_drop ac k)
+      ∙ found.1)
+
+-- ---- the whole text
+
+pub all_read : (text : List ℕ) (at size maximum dc : ℕ) (ac : List ℕ) → size < 83 → maximum < 83 → dc < 83 ^ 4
+    → Below (83 ^ 2) ac → at ≡ 6 + 2 * length ac → length text ≡ 4 + 2 * components size
+    → take at text ≡ written size maximum dc ac → length text ≤ at → IsHash text size maximum dc ac
+all_read text at size maximum dc ac a b c d at_is len so_far over =
+    let whole : take at text ≡ text = take_of_length-le text over in
+    let is : text ≡ written size maximum dc ac = sym whole ∙ so_far in
+    let size_is : length text ≡ 6 + 2 * length ac = ap length is ∙ length_written size maximum dc ac in
+    (a, b, c, d, omega, is)
+
+pub encodes : (text : List ℕ) (x y maximum dc : ℕ) (ac : List ℕ) → 1 ≤ x → x ≤ 9 → 1 ≤ y → y ≤ 9
+    → maximum < 83 → dc < 83 ^ 4 → Below (83 ^ 2) ac → length ac + 1 ≡ x * y
+    → text ≡ written (x - 1 + (y - 1) * 9) maximum dc ac → Encodes x y text
+encodes text x y maximum dc ac x_some x_few y_some y_few a b c count is =
+    let across : (x - 1 + (y - 1) * 9) % 9 + 1 ≡ x = omega in
+    let down : (x - 1 + (y - 1) * 9) / 9 + 1 ≡ y = omega in
+    let all : components (x - 1 + (y - 1) * 9) ≡ x * y = ap (λ k. k * ((x - 1 + (y - 1) * 9) / 9 + 1)) across ∙ ap (λ k. x * k) down in
+    let hash : IsHash text (x - 1 + (y - 1) * 9) maximum dc ac = (omega, a, b, c, count ∙ sym all, is) in
+    ((maximum, dc, ac, hash), length_hash text _ maximum dc ac hash ∙ ap (λ k. 4 + 2 * k) all)
+
+-- ---- places in a table of cosines
+
+pub start_small : (c n side : ℕ) → c < n → c * side < (n - 1) * side + 1
+start_small c n side small = let most : c * side ≤ (n - 1) * side = mul-le-mul_right side omega in omega
+
+pub place_small : (start place n side : ℕ) → 1 ≤ n → start < (n - 1) * side + 1 → place < side
+    → start + place < n * side
+place_small start place n side some small inside =
+    let whole : (n - 1) * side + 1 * side ≡ (n - 1 + 1) * side = sym (add-mul (n - 1) 1 side) in
+    let back : n - 1 + 1 ≡ n = omega in
+    let same : (n - 1) * side + 1 * side ≡ n * side = whole ∙ ap (λ k. k * side) back in
+    omega

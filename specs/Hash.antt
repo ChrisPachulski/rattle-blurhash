@@ -1,0 +1,45 @@
+-- What a hash is made of.
+
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Result, Some, [], bit_and, bit_or, bit_xor, cond, drop, eqb, false,
+    inl, inr, leb, length, ltb, max, min, not, pos, refl, take, true, ℕ, ℤ, ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌*ℤ◌, ◌++◌,
+    ◌+◌, ◌+ℤ◌, ◌-◌, ◌-ℤ◌, ◌/◌, ◌<◌, ◌<ℤ◌, ◌>◌, ◌^◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌≤ℤ◌, ◌≥◌, ◌⊎◌
+from Rattle.rattle_blurhash.specs.Base83 use encoded
+
+-- The digits of the colours after the first, two for each.
+abbrev pub pairs : List ℕ → List ℕ
+pairs [] = []
+pairs (value ∷ rest) = encoded 2 value ++ pairs rest
+
+-- The hash with these numbers in it.
+abbrev pub written : ℕ → ℕ → ℕ → List ℕ → List ℕ
+written size maximum dc ac = encoded 1 size ++ encoded 1 maximum ++ encoded 4 dc ++ pairs ac
+
+-- How many components the first number stands for.
+abbrev pub components : ℕ → ℕ
+components size = (size % 9 + 1) * (size / 9 + 1)
+
+abbrev pub Below : ℕ → List ℕ → Type 0
+Below _ [] = ⊤
+Below bound (x ∷ rest) = (x < bound) × Below bound rest
+
+-- The text is the hash with these numbers, each of which fits its digits.
+abbrev pub IsHash : List ℕ → ℕ → ℕ → ℕ → List ℕ → Type 0
+IsHash text size maximum dc ac =
+    (size < 83) × (maximum < 83) × (dc < 83 ^ 4) × Below (83 ^ 2) ac
+    × (length ac + 1 ≡ components size) × (text ≡ written size maximum dc ac)
+
+abbrev pub IsBlurhash : List ℕ → Type 0
+IsBlurhash text = (size : ℕ) × (maximum : ℕ) × (dc : ℕ) × (ac : List ℕ) × IsHash text size maximum dc ac
+
+-- The text is a hash with so many components across and down, and has the documented length.
+abbrev pub Encodes : ℕ → ℕ → List ℕ → Type 0
+Encodes across down text =
+    ((maximum : ℕ) × (dc : ℕ) × (ac : List ℕ) × IsHash text (across - 1 + (down - 1) * 9) maximum dc ac)
+    × (length text ≡ 4 + 2 * (across * down))
+
+-- Each of these lists has a place of that number.
+abbrev pub Longer : {A : Type 0} → ℕ → List (List A) → Type 0
+Longer _ [] = ⊤
+Longer place (x ∷ rest) = (place < length x) × Longer place rest

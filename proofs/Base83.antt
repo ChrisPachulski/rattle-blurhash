@@ -1,0 +1,180 @@
+-- Facts about the digits and the numbers of `specs/Base83.antt`.
+
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Result, Some, [], bit_and, bit_or, bit_xor, cond, drop, eqb, false,
+    inl, inr, leb, length, ltb, max, min, not, pos, refl, take, true, ℕ, ℤ, ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌*ℤ◌, ◌++◌,
+    ◌+◌, ◌+ℤ◌, ◌-◌, ◌-ℤ◌, ◌/◌, ◌<◌, ◌<ℤ◌, ◌>◌, ◌^◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌≤ℤ◌, ◌≥◌, ◌⊎◌
+from Rattle.rattle_blurhash.specs.Base83 use byte_values, decoded, decoded_from, digit, encoded, position, value_of
+from Rattle.rattle_blurhash.types use base83-DIGITS
+from native.List use get_elem?, get_elem?-eq-get_or, get_or
+from native.Nat use add-mul, div-div-eq-div-mul, le_trans, mod-add-div, mul-add, mul-le-mul_right,  add_assoc, mul_assoc, mul_comm, one-le-pow, pow-suc
+from std.List use append_assoc
+from std.Path use ap, subst, sym, ◌∙◌
+
+-- ---- what a finite check says
+
+abbrev same : Option ℕ → Option ℕ → Bool
+same None None = true
+same (Some a) (Some b) = eqb a b
+same _ _ = false
+
+same_is : (a b : Option ℕ) → same a b ≡ true → a ≡ b
+same_is None None _ = refl
+same_is (Some a) (Some b) e = grind_qf
+same_is None (Some b) e = grind_qf
+same_is (Some a) None e = grind_qf
+
+-- The table's entry for a byte, as an option.
+abbrev pub entry : ℕ → Option ℕ
+entry v = cond (eqb v 127) None (Some v)
+
+abbrev values_agree : ℕ → List ℕ → Bool
+values_agree at [] = true
+values_agree at (v ∷ rest) = same (value_of at) (entry v) && values_agree (at + 1) rest
+
+values_at : (rest : List ℕ) (at i v : ℕ) → values_agree at rest ≡ true → get_elem? rest i ≡ Some v
+    → value_of (at + i) ≡ entry v
+values_at [] at i v ok found = grind_qf
+values_at (x ∷ rest) at zero v ok found =
+    same_is (value_of (at + 0)) (entry v) grind_qf
+values_at (x ∷ rest) at (suc i) v ok found =
+    let next : value_of (at + 1 + i) ≡ entry v = values_at rest (at + 1) i v grind_qf grind_qf in
+    let place : at + 1 + i ≡ at + suc i = omega in
+    subst (λ k. value_of k ≡ entry v) place next
+
+-- The table in the code says what the search in the spec finds.
+pub table_is : (b v : ℕ) → get_elem? byte_values b ≡ Some v → value_of b ≡ entry v
+table_is b v found =
+    let place : 0 + b ≡ b = omega in
+    subst (λ k. value_of k ≡ entry v) place (values_at byte_values 0 b v refl found)
+
+abbrev digits_agree : ℕ → List ℕ → Bool
+digits_agree at [] = true
+digits_agree at (x ∷ rest) = same (value_of x) (Some at) && ltb x 128 && digits_agree (at + 1) rest
+
+digits_at : (rest : List ℕ) (at i : ℕ) → digits_agree at rest ≡ true → i < length rest
+    → (value_of (get_or rest i 0) ≡ Some (at + i)) × (get_or rest i 0 < 128)
+digits_at [] at i ok small = absurd omega
+digits_at (x ∷ rest) at zero ok small = (same_is (value_of x) (Some (at + 0)) grind_qf, grind_qf)
+digits_at (x ∷ rest) at (suc i) ok small =
+    let next : (value_of (get_or rest i 0) ≡ Some (at + 1 + i)) × (get_or rest i 0 < 128) =
+      digits_at rest (at + 1) i grind_qf omega in
+    let place : at + 1 + i ≡ at + suc i = omega in
+    (subst (λ k. value_of (get_or rest i 0) ≡ Some k) place next.0, next.1)
+
+pub value_of_digit : (d : ℕ) → d < 83 → value_of (digit d) ≡ Some d
+value_of_digit d small = (digits_at base83-DIGITS 0 d refl small).0 ∙ ap Some omega
+
+pub digit_small : (d : ℕ) → d < 83 → digit d < 128
+digit_small d small = (digits_at base83-DIGITS 0 d refl small).1
+
+position_is : (xs : List ℕ) (b at d : ℕ) → position b at xs ≡ Some d
+    → (at ≤ d) × (d < at + length xs) × (get_or xs (d - at) 0 ≡ b)
+position_is [] b at d found = grind_qf
+position_is (x ∷ xs) b at d found = go (eqb x b) refl (position_is xs b (suc at) d)
+  where
+    go : (here : Bool) → eqb x b ≡ here 
+        → (position b (suc at) xs ≡ Some d → (suc at ≤ d) × (d < suc at + length xs) × (get_or xs (d - suc at) 0 ≡ b))
+        → (at ≤ d) × (d < at + length (x ∷ xs)) × (get_or (x ∷ xs) (d - at) 0 ≡ b)
+    go true e later =
+        let is : at ≡ d = grind_qf in
+        let place : d - at ≡ 0 = omega in
+        (omega, omega, subst (λ k. get_or (x ∷ xs) k 0 ≡ b) (sym place) grind_qf)
+    go false e later =
+        let next : (suc at ≤ d) × (d < suc at + length xs) × (get_or xs (d - suc at) 0 ≡ b) =
+          later grind_qf in
+        let place : d - at ≡ suc (d - suc at) = omega in
+        (omega, omega, subst (λ k. get_or (x ∷ xs) k 0 ≡ b) (sym place) next.2)
+
+pub digit_of_value : (b d : ℕ) → value_of b ≡ Some d → (d < 83) × (digit d ≡ b)
+digit_of_value b d found =
+    let is : (0 ≤ d) × (d < 0 + 83) × (get_or base83-DIGITS (d - 0) 0 ≡ b) = position_is base83-DIGITS b 0 d found in
+    let place : d - 0 ≡ d = omega in
+    (omega, subst (λ k. get_or base83-DIGITS k 0 ≡ b) place is.2)
+
+-- ---- numbers and their digits
+
+pub mod-mul : (v p k : ℕ) → 0 < p → v % (p * k) ≡ v % p + p * (v / p % k)
+mod-mul v p k above =
+    let a : v % p + p * (v / p) ≡ v = mod-add-div v p in
+    let b : v / p % k + k * (v / p / k) ≡ v / p = mod-add-div (v / p) k in
+    let c : v % (p * k) + p * k * (v / (p * k)) ≡ v = mod-add-div v (p * k) in
+    let d : v / p / k ≡ v / (p * k) = div-div-eq-div-mul v p k in
+    let e : p * (v / p) ≡ p * (v / p % k) + p * k * (v / (p * k)) =
+      ap (λ x. p * x) (sym b) ∙ mul-add p (v / p % k) (k * (v / p / k))
+      ∙ ap (λ x. p * (v / p % k) + x) (sym (mul_assoc p k (v / p / k)) ∙ ap (λ x. p * k * x) d) in
+    last (v % (p * k)) (p * k * (v / (p * k))) v (v % p) (p * (v / p)) (p * (v / p % k)) c a e
+  where
+    last : (x t w r pq s : ℕ) → x + t ≡ w → r + pq ≡ w → pq ≡ s + t → x ≡ r + s
+    last x t w r pq s c a e = omega
+
+regroup : (acc q r p : ℕ) → (acc * 83 + q) * p + r ≡ acc * (p * 83) + (r + p * q)
+regroup acc q r p = grind (add-mul, mul_assoc, mul_comm, add_assoc)
+
+pub decoded_encoded : (n value acc : ℕ) → decoded_from acc (encoded n value) ≡ Ok (acc * 83 ^ n + value % 83 ^ n)
+decoded_encoded zero value acc = ap Ok omega
+decoded_encoded (suc n) value acc =
+    let q : ℕ = value / 83 ^ n % 83 in
+    let found : value_of (digit q) ≡ Some q = value_of_digit q omega in
+    let rest : decoded_from (acc * 83 + q) (encoded n value) ≡ Ok ((acc * 83 + q) * 83 ^ n + value % 83 ^ n) =
+      decoded_encoded n value (acc * 83 + q) in
+    let parts : value % (83 ^ n * 83) ≡ value % 83 ^ n + 83 ^ n * q = mod-mul value (83 ^ n) 83 (one-le-pow n 83 omega) in
+    let total : (acc * 83 + q) * 83 ^ n + value % 83 ^ n ≡ acc * 83 ^ suc n + value % 83 ^ suc n =
+      regroup acc q (value % 83 ^ n) (83 ^ n)
+      ∙ rw (pow-suc 83 n, parts) in
+    rw found (rest ∙ ap Ok total)
+
+pub encoded_decoded : (bytes : List ℕ) (acc n : ℕ) → decoded_from acc bytes ≡ Ok n
+    → (n / 83 ^ length bytes ≡ acc) × (encoded (length bytes) n ≡ bytes)
+encoded_decoded [] acc n is = (grind_qf, refl)
+encoded_decoded (b ∷ rest) acc n is = go (value_of b) refl (λ d. encoded_decoded rest (acc * 83 + d) n)
+  where
+    go : (v : Option ℕ) → value_of b ≡ v
+        → ((d : ℕ) → decoded_from (acc * 83 + d) rest ≡ Ok n
+            → (n / 83 ^ length rest ≡ acc * 83 + d) × (encoded (length rest) n ≡ rest))
+        → (n / 83 ^ suc (length rest) ≡ acc) × (encoded (suc (length rest)) n ≡ b ∷ rest)
+    go None e later = grind_qf
+    go (Some d) e later =
+        let of_digit : (d < 83) × (digit d ≡ b) = digit_of_value b d e in
+        let next : (n / 83 ^ length rest ≡ acc * 83 + d) × (encoded (length rest) n ≡ rest) =
+          later d grind_qf in
+        let over : n / (83 ^ length rest * 83) ≡ acc =
+          sym (div-div-eq-div-mul n (83 ^ length rest) 83) ∙ ap (λ k. k / 83) next.0 ∙ omega in
+        let low : n / 83 ^ length rest % 83 ≡ d = ap (λ k. k % 83) next.0 ∙ omega in
+        (rw (pow-suc 83 (length rest)) over, rw (low, of_digit.1, next.1))
+
+pub length_encoded : (n value : ℕ) → length (encoded n value) ≡ n
+length_encoded zero _ = refl
+length_encoded (suc n) value = ap suc (length_encoded n value)
+
+-- ---- a turn of each loop
+
+pub turn : (before : List ℕ) (value length now place d c : ℕ) → 0 < length → now ≡ length - 1
+    → place ≡ 83 ^ now → d ≡ value / place % 83 → get_elem? base83-DIGITS d ≡ Some c
+    → (c < 128) × ((before ++ [ c ]) ++ encoded now value ≡ before ++ encoded length value)
+turn before value length now place d c some_left is place_is d_is found =
+    let size : length ≡ suc now = omega in
+    let d_small : d < 83 = omega in
+    let char : digit d ≡ c = grind_qf (get_elem?-eq-get_or base83-DIGITS 0 {n = d} d_small) in
+    let low : digit d < 128 = digit_small d d_small in
+    let same_digit : d ≡ value / 83 ^ now % 83 = d_is ∙ ap (λ k. value / k % 83) place_is in
+    let top : c ≡ digit (value / 83 ^ now % 83) = sym char ∙ ap digit same_digit in
+    (subst (λ k. k < 128) char low,
+      append_assoc before [ c ] (encoded now value)
+      ∙ ap (λ x. before ++ (x ∷ encoded now value)) top
+      ∙ ap (λ n. before ++ encoded n value) (sym size))
+
+pub taken : (value b x : ℕ) (rest : List ℕ) (total : Result ℕ ℕ) → decoded_from value (b ∷ rest) ≡ total
+    → get_elem? byte_values b ≡ Some x → ¬ (x ≡ 127)
+    → (x < 83) × (decoded_from (value * 83 + x) rest ≡ total)
+taken value b x rest total is found good =
+    let known : value_of b ≡ Some x = table_is b x found ∙ grind_qf in
+    ((digit_of_value b x known).0, grind_qf)
+
+pub room : (value x m bound : ℕ) → x < 83 → (value + 1) * 83 ^ suc m ≤ bound → (value * 83 + x + 1) * 83 ^ m ≤ bound
+room value x m bound small fits =
+    let more : (value * 83 + x + 1) * 83 ^ m ≤ ((value + 1) * 83) * 83 ^ m = mul-le-mul_right (83 ^ m) omega in
+    let same_size : ((value + 1) * 83) * 83 ^ m ≡ (value + 1) * 83 ^ suc m =
+      mul_assoc (value + 1) 83 (83 ^ m) ∙ ap (λ k. (value + 1) * k) (mul_comm 83 (83 ^ m) ∙ sym (pow-suc 83 m)) in
+    le_trans (subst (λ k. (value * 83 + x + 1) * 83 ^ m ≤ k) same_size more) fits

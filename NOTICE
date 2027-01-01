@@ -2,6 +2,7 @@ This crate is ported from others, and keeps their notices here.
 
 
 blurhash 0.2.3, https://github.com/whisperfish/blurhash-rs
+Commit 96566076767de9d080a8cd1278e0e0290565461a.
 Dual-licensed under the MIT License and the Apache License 2.0, and used here
 under the first.
 
@@ -29,7 +30,7 @@ SOFTWARE.
 
 
 Arm Optimized Routines, https://github.com/ARM-software/optimized-routines
-The function `cos` in src/util.rs and its constants are those of math/cosf.c, math/sincosf.h and
+The function `cos` in src/util.rt and its constants are those of math/cosf.c, math/sincosf.h and
 math/sincosf_data.c. Dual-licensed under the MIT License and the Apache License 2.0 with the LLVM
 exception, and used here under the first.
 

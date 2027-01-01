@@ -1,0 +1,277 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+pub mod Base83
+pub mod Hashes
+
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.core.specs.Lemmas.Text.Utf8 use encode_ascii
+from Rattle.rattle_blurhash.crate.needs use
+    hash-read-loop-at-init-goal, hash-read-loop-at-preserved-goal, hash-read-returns-clause-found-goal,
+    hash-read-returns-in-Err-3-clause-refused-goal, hash-read-returns-in-Err-4-clause-refused-goal,
+    hash-read-returns-then-byte-ge128-clause-refused-goal, hash-read-returns-then-len-expected-clause-refused-goal,
+    image-by_place-in_bounds-cosines-goal, image-by_place-loop-lane-init-goal,
+    image-by_place-loop-lane-preserved-goal, image-by_place-overflow_add-starts-2-goal,
+    image-draw-loop-column-preserved-goal, image-encode-loop-i-preserved-goal, image-encode-returns-clause-encodes-goal,
+    base83-decode-loop-byte-preserved-goal, base83-decode-returns-clause-inverse-goal,
+    base83-encode_into-loop-length-preserved-goal, base83-encode_into-returns-clause-inverse-goal
+from Rattle.rattle_blurhash.crate.proofs.Base83 use
+    decoded_encoded, digit_small, encoded_decoded, room, taken, turn
+from Rattle.rattle_blurhash.crate.proofs.Hashes use
+    ac_part, all_read, below_at, below_same, below_set, below_snoc, dc_part, decoded_small, encodes, head_is, is_ascii,
+    length_hash, length_written, longer_snoc, longer_text, place_small, refutes, same_size, start_small
+from Rattle.rattle_blurhash.specs.Hash use Below, IsHash, Longer, written
+from Rattle.rattle_blurhash.specs.Base83 use decoded, decoded_from, digit, encoded, value_of
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Result, Some, [], bit_and, bit_or, bit_xor, cond, drop, eqb, false,
+    inl, inr, leb, length, ltb, max, min, not, pos, refl, take, true, ℕ, ℤ, ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌*ℤ◌, ◌++◌,
+    ◌+◌, ◌+ℤ◌, ◌-◌, ◌-ℤ◌, ◌/◌, ◌<◌, ◌<ℤ◌, ◌>◌, ◌^◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌≤ℤ◌, ◌≥◌, ◌⊎◌
+from native.Nat use mul_assoc
+from native.List use length-append, lengths, get_elem?, replicate, get_elem?-eq-get_or, get_or, take
+from std.List use append-nil, append_assoc
+from RattleLanguage.Target use address_space
+from std.Path use ap, subst, sym, ◌∙◌
+
+pub ruleset default_tactic = (auto, append-nil, append_assoc)
+
+pub base83-encode_into-returns-clause-inverse {𝓁} : base83-encode_into-returns-clause-inverse-goal {𝓁}
+base83-encode_into-returns-clause-inverse known = 
+    let digits = known.args.length in
+    let value = known.args.value in
+    let plain : 0 * 83 ^ digits + value % 83 ^ digits ≡ value % 83 ^ digits = omega in
+    decoded_encoded digits value 0 ∙ ap Ok plain
+
+pub base83-encode_into-loop-length-preserved {𝓁} : base83-encode_into-loop-length-preserved-goal {𝓁}
+base83-encode_into-loop-length-preserved known =
+    let step = turn known.loop-length.text known.args.value known.loop-length.length known.length.result
+        known.pow.result known.digit.result known.element-value.value omega omega
+        known.pow.ensures.value known.digit.is known.element-value.is in
+    let pushed = known.push.ensures.value ∙ ap (λ k. known.loop-length.text ++ k) (encode_ascii step.0) in
+    (omega, ap (λ k. k ++ encoded known.length.result known.args.value) pushed ∙ step.1 ∙ known.loop-length.invariant.1)
+
+pub base83-decode-returns-clause-inverse {𝓁} : base83-decode-returns-clause-inverse-goal {𝓁}
+base83-decode-returns-clause-inverse known = λ value is. (encoded_decoded known.args.text.now 0 value grind_qf).1
+
+pub base83-decode-loop-byte-preserved {𝓁} : base83-decode-loop-byte-preserved-goal {𝓁}
+base83-decode-loop-byte-preserved known =
+    let b = known.in-Some.field-0.now in
+    let rest = known.borrow-next.new in
+    let front : known.loop-byte.byte-iterator ≡ b ∷ rest = grind_qf in
+    let step = taken known.loop-byte.value b known.element-value.value rest _
+        (ap (decoded_from known.loop-byte.value) (sym front) ∙ known.loop-byte.invariant.0)
+        known.element-value.is known.if-digit-eq127.is in
+    let fits = room known.loop-byte.value known.element-value.value (length rest) (83 ^ 4) step.0 grind_qf in
+    (grind_qf, grind_qf)
+
+-- ---- hash::read
+
+even : (at len n m : ℕ) → at ≡ 6 + 2 * n → len ≡ 4 + 2 * m → at < len → at + 2 ≤ len
+even at len n m a b c = omega
+
+pub hash-read-returns-then-byte-ge128-clause-refused {𝓁} : hash-read-returns-then-byte-ge128-clause-refused-goal {𝓁}
+hash-read-returns-then-byte-ge128-clause-refused known = λ _ _ size maximum dc ac hash.
+    let same_text : known.as_bytes-bytes.result.now ≡ known.args.text.now = known.as_bytes-bytes.ensures.same in
+    let digits : Below 128 known.as_bytes-bytes.result.now =
+      subst (Below 128) (sym same_text) (is_ascii known.args.text.now size maximum dc ac digit_small hash) in
+    let left : Below 128 known.loop-byte.byte-iterator = known.loop-byte.invariant digits in
+    let b = known.in-Some.field-0.now in
+    let front : known.loop-byte.byte-iterator ≡ b ∷ known.borrow-next.new = grind_qf in
+    let small : Below 128 (b ∷ known.borrow-next.new) = subst (Below 128) front left in
+    let bad : 128 ≤ b = known.if-byte-ge128.is in
+    let good : b < 128 = small.0 in
+    absurd omega
+
+pub hash-read-returns-then-len-expected-clause-refused {𝓁}
+    : hash-read-returns-then-len-expected-clause-refused-goal {𝓁}
+hash-read-returns-then-len-expected-clause-refused known = λ _ _ size maximum dc ac hash.
+    let text = known.args.text.now in
+    let same_text = known.as_bytes-bytes.ensures.same in
+    let found = known.in-Ok.field-0 in
+    let part : known.index.result.now ≡ take 1 text = known.index.ensures.value ∙ ap (take 1) same_text in
+    let len : length known.index.result.now ≡ 1 = grind in
+    let digits : encoded 1 found ≡ take 1 text =
+      ap (λ k. encoded k found) (sym len) ∙ known.decode.ensures.inverse found known.in-Ok.is ∙ part in
+    let small : found < 83 =
+      subst (λ k. found < 83 ^ k) len
+        (decoded_small known.index.result.now found (sym known.decode.ensures.value ∙ known.in-Ok.is)) in
+    let same : found ≡ size = same_size text found size maximum dc ac small digits hash in
+    let all : length text ≡ 4 + 2 * ((size % 9 + 1) * (size / 9 + 1)) = length_hash text size maximum dc ac hash in
+    let counted : length text ≡ known.len-2.result = ap length (sym same_text) ∙ sym known.len-2.ensures.value in
+    let expected : known.expected.result ≡ 4 + (2 * (found % 9 + 1)) * (found / 9 + 1) = known.expected.is in
+    let same_count : (2 * (found % 9 + 1)) * (found / 9 + 1) ≡ 2 * ((found % 9 + 1) * (found / 9 + 1)) =
+      mul_assoc 2 (found % 9 + 1) (found / 9 + 1) in
+    let moved : 4 + 2 * ((size % 9 + 1) * (size / 9 + 1)) ≡ 4 + 2 * ((found % 9 + 1) * (found / 9 + 1)) =
+      ap (λ k. 4 + 2 * ((k % 9 + 1) * (k / 9 + 1))) (sym same) in
+    known.if-len-expected.is
+      (sym counted ∙ all ∙ moved ∙ ap (λ k. 4 + k) (sym same_count) ∙ sym expected)
+
+pub hash-read-returns-in-Err-3-clause-refused {𝓁} : hash-read-returns-in-Err-3-clause-refused-goal {𝓁}
+hash-read-returns-in-Err-3-clause-refused known = λ _ _ size maximum dc ac hash.
+    refutes 4 dc known.index-3.result.now known.in-Err-decode-2.field-0
+      (known.index-3.ensures.value ∙ ap (λ x. drop 2 (take 6 x)) known.as_bytes-bytes.ensures.same
+        ∙ dc_part known.args.text.now size maximum dc ac hash)
+      (sym known.decode-3.ensures.value ∙ known.in-Err-decode-2.is)
+
+pub hash-read-loop-at-init {𝓁} : hash-read-loop-at-init-goal {𝓁}
+hash-read-loop-at-init known =
+    let text = known.as_bytes-bytes.result.now in
+    let size = known.in-Ok.field-0 in
+    let maximum = known.in-Ok-decode.field-0 in
+    let dc = known.in-Ok-decode-2.field-0 in
+    let long : 6 ≤ length text = grind_qf in
+    let len1 : length known.index.result.now ≡ 1 = grind only (known.index.ensures.value, lengths, long) in
+    let len2 : length known.index-2.result.now ≡ 1 = grind only (known.index-2.ensures.value, lengths, long) in
+    let len3 : length known.index-3.result.now ≡ 4 = grind only (known.index-3.ensures.value, lengths, long) in
+    let size_small : size < 83 = subst (λ k. size < 83 ^ k) len1
+        (decoded_small known.index.result.now size (sym known.decode.ensures.value ∙ known.in-Ok.is)) in
+    let maximum_small : maximum < 83 = subst (λ k. maximum < 83 ^ k) len2
+        (decoded_small known.index-2.result.now maximum (sym known.decode-2.ensures.value ∙ known.in-Ok-decode.is)) in
+    let dc_small : dc < 83 ^ 4 = subst (λ k. dc < 83 ^ k) len3
+        (decoded_small known.index-3.result.now dc (sym known.decode-3.ensures.value ∙ known.in-Ok-decode-2.is)) in
+    let first : encoded 1 size ≡ take 1 text =
+      ap (λ k. encoded k size) (sym len1) ∙ known.decode.ensures.inverse size known.in-Ok.is ∙ known.index.ensures.value in
+    let second : encoded 1 maximum ≡ drop 1 (take 2 text) =
+      ap (λ k. encoded k maximum) (sym len2) ∙ known.decode-2.ensures.inverse maximum known.in-Ok-decode.is
+      ∙ known.index-2.ensures.value in
+    let third : encoded 4 dc ≡ drop 2 (take 6 text) =
+      ap (λ k. encoded k dc) (sym len3) ∙ known.decode-3.ensures.inverse dc known.in-Ok-decode-2.is
+      ∙ known.index-3.ensures.value in
+    let empty = known.new-ac.ensures.value in
+    let counted : length text ≡ 4 + 2 * ((size % 9 + 1) * (size / 9 + 1)) =
+      sym known.len-2.ensures.value ∙ known.if-len-expected.is ∙ known.expected.is
+      ∙ ap (λ k. 4 + k) (mul_assoc 2 (size % 9 + 1) (size / 9 + 1)) in
+    (size_small, maximum_small, dc_small, subst (Below 6889) (sym empty) tt, ap (λ l. 6 + 2 * length l) (sym empty),
+      counted, head_is text size maximum dc first second third ∙ ap (written size maximum dc) (sym empty))
+
+pub hash-read-returns-in-Err-4-clause-refused {𝓁} : hash-read-returns-in-Err-4-clause-refused-goal {𝓁}
+hash-read-returns-in-Err-4-clause-refused known = λ _ _ size maximum dc ac hash.
+    let text = known.args.text.now in
+    let same_text = known.as_bytes-bytes.ensures.same in
+    let k = length known.loop-at.ac in
+    let at = known.loop-at.at in
+    let inv = known.loop-at.invariant in
+    let inside : at < length text = subst (λ t. at < length t) same_text (subst (λ n. at < n) known.len-3.ensures.value known.loop-at-test.is) in
+    let all : length text ≡ 6 + 2 * length ac = ap length hash.5 ∙ length_written size maximum dc ac in
+    let at_is : at ≡ 6 + 2 * k = inv.4 in
+    let part = ac_part text size maximum dc ac k at hash at_is omega in
+    refutes 2 part.0 known.index-4.result.now known.in-Err-decode-3.field-0
+      (known.index-4.ensures.value ∙ ap (λ x. drop at (take (at + 2) x)) same_text ∙ part.1)
+      (sym known.decode-4.ensures.value ∙ known.in-Err-decode-3.is)
+
+pub hash-read-loop-at-preserved {𝓁} : hash-read-loop-at-preserved-goal {𝓁}
+hash-read-loop-at-preserved known =
+    let text = known.as_bytes-bytes.result.now in
+    let ac = known.loop-at.ac in
+    let inv = known.loop-at.invariant in
+    let inside : known.loop-at.at < length text = subst (λ n. known.loop-at.at < n) known.len-3.ensures.value known.loop-at-test.is in
+    let room : known.loop-at.at + 2 ≤ length text =
+      even known.loop-at.at (length text) (length ac)
+        ((known.in-Ok.field-0 % 9 + 1) * (known.in-Ok.field-0 / 9 + 1)) inv.4 inv.5 inside in
+    let len : length known.index-4.result.now ≡ 2 = grind only (known.index-4.ensures.value, lengths, room) in
+    let small : known.in-Ok-decode-3.field-0 < 83 ^ 2 = subst (λ k. known.in-Ok-decode-3.field-0 < 83 ^ k) len
+        (decoded_small known.index-4.result.now known.in-Ok-decode-3.field-0
+          (sym known.decode-4.ensures.value ∙ known.in-Ok-decode-3.is)) in
+    let next : encoded 2 known.in-Ok-decode-3.field-0 ≡ drop known.loop-at.at (take (known.loop-at.at + 2) text) =
+      ap (λ k. encoded k known.in-Ok-decode-3.field-0) (sym len)
+      ∙ known.decode-4.ensures.inverse known.in-Ok-decode-3.field-0 known.in-Ok-decode-3.is
+      ∙ known.index-4.ensures.value in
+    let pushed = sym known.push.ensures.value in
+    let more : length known.borrow-push.new ≡ length ac + 1 = grind only (known.push.ensures.value, lengths) in
+    (inv.0, inv.1, inv.2,
+      subst (Below 6889) pushed (below_snoc 6889 ac known.in-Ok-decode-3.field-0 inv.3 small),
+      grind only (known.at.is, more, inv.4), inv.5,
+      ap (λ k. take k text) known.at.is
+      ∙ longer_text text known.loop-at.at known.in-Ok.field-0 known.in-Ok-decode.field-0 known.in-Ok-decode-2.field-0
+          known.in-Ok-decode-3.field-0 ac inv.6 next
+      ∙ ap (written known.in-Ok.field-0 known.in-Ok-decode.field-0 known.in-Ok-decode-2.field-0) pushed)
+
+pub hash-read-returns-clause-found {𝓁} : hash-read-returns-clause-found-goal {𝓁}
+hash-read-returns-clause-found known = λ hash is.
+    let text = known.as_bytes-bytes.result.now in
+    let inv = known.loop-at.invariant in
+    let over : length text ≤ known.loop-at.at = subst (λ n. n ≤ known.loop-at.at) known.len-3.ensures.value known.loop-at-test.is in
+    let all : IsHash text known.in-Ok.field-0 known.in-Ok-decode.field-0 known.in-Ok-decode-2.field-0 known.loop-at.ac =
+      all_read text known.loop-at.at known.in-Ok.field-0 known.in-Ok-decode.field-0 known.in-Ok-decode-2.field-0
+        known.loop-at.ac inv.0 inv.1 inv.2 inv.3 inv.4 inv.5 inv.6 over in
+    let same : record {
+        size = known.in-Ok.field-0; maximum = known.in-Ok-decode.field-0;
+        dc = known.in-Ok-decode-2.field-0; ac = known.loop-at.ac } ≡ hash = grind_qf only (is) in
+    subst (λ h. IsHash known.args.text.now h.size h.maximum h.dc h.ac) same
+      (subst (λ t. IsHash t known.in-Ok.field-0 known.in-Ok-decode.field-0 known.in-Ok-decode-2.field-0 known.loop-at.ac)
+        known.as_bytes-bytes.ensures.same all)
+
+-- ---- image::encode
+
+pub image-encode-loop-i-preserved {𝓁} : image-encode-loop-i-preserved-goal {𝓁}
+image-encode-loop-i-preserved known =
+    let inv = known.loop-i.invariant in
+    let small = known.ac_encode.ensures.value in
+    (grind only (known.push.ensures.value, known.i.is, lengths, inv.0),
+      grind only (known.i.is, known.loop-i-test.is),
+      subst (Below 6889) (sym known.push.ensures.value) (below_snoc 6889 known.loop-i.ac known.ac_encode.result inv.2 omega))
+
+pub image-encode-returns-clause-encodes {𝓁} : image-encode-returns-clause-encodes-goal {𝓁}
+image-encode-returns-clause-encodes known = λ text is. 
+    let x = known.args.components_x in
+    let y = known.args.components_y in
+    let inv = known.loop-i.invariant in
+    let in_range : (1 ≤ x) × (x ≤ 9) × (1 ≤ y) × (y ≤ 9) = (grind_qf, grind_qf, grind_qf, grind_qf) in
+    let count_is : known.count.result ≡ x * y = known.count.is in
+    let count : length known.loop-i.ac + 1 ≡ x * y = grind only (inv.0, inv.1, known.loop-i-test.is, count_is) in
+    let dc_small : known.dc_encode.result < 83 ^ 4 = grind only (known.dc_encode.ensures.value) in
+    let made : known.write.result ≡ text = grind_qf only (is) in
+    encodes text x y known.quantised_maximum-quantised.result known.dc_encode.result known.loop-i.ac
+      in_range.0 in_range.1 in_range.2 in_range.3 known.quantised_maximum-quantised.ensures.value dc_small inv.2 count
+      (sym made ∙ known.write.ensures.value
+        ∙ ap (written (x - 1 + (y - 1) * 9) known.quantised_maximum-quantised.result known.dc_encode.result)
+            known.deref-4.ensures.value)
+
+pub image-by_place-loop-lane-init {𝓁} : image-by_place-loop-lane-init-goal {𝓁}
+unfolding replicate
+image-by_place-loop-lane-init known =
+    let most : ℕ = (known.args.components - 1) * known.args.side + 1 in
+    let some : 0 < most = omega in
+    (refl, below_same most 8 0 some)
+
+pub image-by_place-loop-lane-preserved {𝓁} : image-by_place-loop-lane-preserved-goal {𝓁}
+image-by_place-loop-lane-preserved known =
+    let inv = known.loop-lane.invariant in
+    let c : ℕ = (known.args.first + known.loop-lane.lane) / known.args.unit % known.args.components in
+    let small : c < known.args.components = grind_qf in
+    (grind, below_set ((known.args.components - 1) * known.args.side + 1) known.loop-lane.starts known.loop-lane.lane
+      (c * known.args.side) inv.1 (start_small c known.args.components known.args.side small))
+
+pub image-by_place-overflow_add-starts-2 {𝓁} : image-by_place-overflow_add-starts-2-goal {𝓁}
+image-by_place-overflow_add-starts-2 known =
+    let inside : known.element-starts.value + known.loop-place.place < length known.args.cosines.now =
+      subst (λ n. known.element-starts.value + known.loop-place.place < n) (sym known.requires.all)
+        (place_small known.element-starts.value known.loop-place.place known.args.components known.args.side
+          known.requires.range.0
+          (below_at _ known.loop-lane.starts known.loop-lane-2.lane known.element-starts.value
+            known.loop-lane.invariant.1 known.element-starts.is)
+          known.loop-place-test.is) in
+    grind only (inside, known.ranges.cosines-length)
+
+pub image-by_place-in_bounds-cosines {𝓁} : image-by_place-in_bounds-cosines-goal {𝓁}
+image-by_place-in_bounds-cosines known =
+    subst (λ n. known.element-starts.value + known.loop-place.place < n) (sym known.requires.all)
+      (place_small known.element-starts.value known.loop-place.place known.args.components known.args.side
+        known.requires.range.0
+        (below_at _ known.loop-lane.starts known.loop-lane-2.lane known.element-starts.value
+          known.loop-lane.invariant.1 known.element-starts.is)
+        known.loop-place-test.is)
+
+-- ---- draw
+
+pub image-draw-loop-column-preserved {𝓁} : image-draw-loop-column-preserved-goal {𝓁}
+image-draw-loop-column-preserved known =
+    let inv = known.loop-column.invariant in
+    let next : (known.loop-column.column + 1) % address_space known.target ≡ known.loop-column.column + 1 = grind_qf in
+    let more : length known.borrow-push-3.new ≡ known.loop-column.column + 1 =
+      ap length known.push-3.ensures.value ∙ length-append known.loop-column.across [ known.decoding_cosines.result ]
+      ∙ ap (λ n. n + 1) inv.1 in
+    (grind_qf, more ∙ sym next, λ place small.
+      subst (Longer place) (sym known.push-3.ensures.value)
+        (longer_snoc place known.loop-column.across known.decoding_cosines.result (inv.2 place small)
+          (subst (λ n. place < n) (sym known.decoding_cosines.ensures.value) small)))

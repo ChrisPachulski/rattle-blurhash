@@ -6,4 +6,8 @@ license = "MIT"
 description = "Blurhash placeholders in Rattle and Rust, with the API of blurhash"
 publish = false
 
+# src/ is for Rattle. cargo/ has the same code without its contracts.
+[lib]
+path = "cargo/lib.rs"
+
 [dependencies]
