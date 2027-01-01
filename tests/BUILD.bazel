@@ -1,0 +1,8 @@
+load("@rattle//bazel:rules.bzl", "rattle_test")
+
+# The unit tests of the crate, compiled by Rattle: bazel test //tests:rattle_blurhash_test
+rattle_test(
+    name = "rattle_blurhash_test",
+    crate = "//:rattle_blurhash",
+    proved = False,
+)

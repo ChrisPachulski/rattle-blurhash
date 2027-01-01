@@ -1,0 +1,9 @@
+[package]
+name = "rattle_blurhash"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Blurhash placeholders in Rattle and Rust, with the API of blurhash"
+publish = false
+
+[dependencies]

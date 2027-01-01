@@ -1,0 +1,15 @@
+# Checks rattle_blurhash against what it replaces: cd oracle && cargo test --release
+[package]
+name = "oracle_blurhash"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+description = "Differential tests of rattle_blurhash against blurhash"
+
+# A workspace of its own, so that what it needs from crates.io stays out of the library.
+[workspace]
+
+[dependencies]
+rattle_blurhash = { path = ".." }
+blurhash = { version = "=0.2.3", default-features = false }
